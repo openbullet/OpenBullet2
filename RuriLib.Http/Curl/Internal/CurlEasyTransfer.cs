@@ -536,6 +536,13 @@ internal sealed class CurlEasyTransfer : IDisposable
                 continue;
             }
 
+            // Parsed User-Agent products and comments form one space-separated field.
+            if (header.Key.Equals("User-Agent", StringComparison.OrdinalIgnoreCase))
+            {
+                AppendHeader($"{header.Key}: {string.Join(" ", header.Value)}");
+                continue;
+            }
+
             foreach (var value in header.Value)
             {
                 AppendHeader($"{header.Key}: {value}");

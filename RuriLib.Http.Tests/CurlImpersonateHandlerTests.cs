@@ -18,6 +18,35 @@ public class CurlImpersonateHandlerTests
 {
     private static CancellationToken TestCancellationToken => TestContext.Current.CancellationToken;
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SendAsync_CustomUserAgent_RemainsSingleHeader(bool parseHeaders)
+    {
+        await using var server = new CaptureHttpServer("ok");
+        using var handler = new CurlImpersonateHandler(new CurlImpersonateHandlerOptions
+        {
+            UseBrowserHeaders = false,
+            AllowAutoRedirect = false
+        });
+        using var client = new HttpClient(handler);
+        using var request = new HttpRequestMessage(HttpMethod.Get, server.Uri);
+        const string userAgent = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Safari/537.36";
+        request.Headers.TryAddWithoutValidation("user-agent", userAgent);
+        if (parseHeaders)
+        {
+            foreach (var header in request.Headers)
+            {
+                _ = string.Join(" ", header.Value);
+            }
+            Assert.True(request.Headers.UserAgent.Count > 1);
+        }
+        using var response = await client.SendAsync(request, TestCancellationToken);
+        var rawRequest = await server.RawRequest;
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains($"user-agent: {userAgent}\r\n", rawRequest, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(1, CountOccurrences(rawRequest.ToLowerInvariant(), "\r\nuser-agent: "));
+    }
     [Fact]
     public async Task SendAsync_Get_ReturnsResponse()
     {

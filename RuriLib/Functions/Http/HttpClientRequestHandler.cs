@@ -453,7 +453,7 @@ internal class HttpClientRequestHandler : HttpRequestHandler
         // Log the headers
         writer.WriteLine($"Host: {requestUri.Host}");
 
-        foreach (var header in request.Headers)
+        foreach (var header in request.Headers.NonValidated)
         {
             var separator = commaHeaders.Contains(header.Key) ? ", " : " ";
             writer.WriteLine($"{header.Key}: {string.Join(separator, header.Value)}");
