@@ -857,6 +857,15 @@ public class MultiRunJob : Job
 
                 input.BotData.Logger.Enabled = settings.RuriLibSettings.GeneralSettings.EnableBotLogging &&
                                                config.Mode != ConfigMode.DLL;
+                // Expose the owning config's identity to blocks (e.g. the
+                // OB2RemoteGuard plugin) so they can self-identify without
+                // requiring the user to type name/author/category by hand.
+                // These are plain strings: blocks must not need a Config ref.
+                input.BotData.SetObject("configId", config.Id, false);
+                input.BotData.SetObject("configName", config.Metadata.Name, false);
+                input.BotData.SetObject("configAuthor", config.Metadata.Author, false);
+                input.BotData.SetObject("configCategory", config.Metadata.Category, false);
+                input.BotData.SetObject("configIsRemote", config.IsRemote ? "true" : "false", false);
                 input.BotData.SetObject("httpClient", httpClient); // Add the default HTTP client
                 input.BotData.SetObject("ironPyEngine", pyengine); // Add the IronPython engine
                 input.BotData.SetObject("pythonRuntime", pythonRuntime, false); // Add the CPython runtime
