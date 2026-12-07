@@ -80,6 +80,16 @@ public static class ErrorCode
     public const string NotAdmin = "NOT_ADMIN";
 
     /// <summary>
+    /// The MCP server is disabled in settings.
+    /// </summary>
+    public const string McpDisabled = "MCP_DISABLED";
+
+    /// <summary>
+    /// The MCP server is restricted to localhost connections only.
+    /// </summary>
+    public const string McpLocalhostOnly = "MCP_LOCALHOST_ONLY";
+
+    /// <summary>
     /// The guest account has expired.
     /// </summary>
     public const string GuestAccountExpired = "EXPIRED_GUEST_ACCOUNT";
