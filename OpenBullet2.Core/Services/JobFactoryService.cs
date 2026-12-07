@@ -113,8 +113,12 @@ public class JobFactoryService
             CacheHits = options.CacheHits,
             StartCondition = options.StartCondition,
             Name = options.Name,
-            Bots = options.Bots,
+            // BotLimit here is the GLOBAL ceiling; MultiRunJob.EffectiveBotLimit
+            // further caps it at the config's SuggestedBots, and the Bots setter
+            // clamps options.Bots into [1, EffectiveBotLimit]. Setting Bots
+            // after Config (assigned above) guarantees the clamp sees the cap.
             BotLimit = BotLimit,
+            Bots = options.Bots,
             CurrentBotDatas = new BotData[BotLimit],
             Skip = options.Skip,
             HitOutputs = options.HitOutputs.Select(o => hitOutputsFactory.FromOptions(o)).ToList(),

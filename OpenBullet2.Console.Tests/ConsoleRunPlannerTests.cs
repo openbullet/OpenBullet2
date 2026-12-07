@@ -126,7 +126,8 @@ public class ConsoleRunPlannerTests
     }
 
     [Theory]
-    [InlineData(5, 2, 5)]
+    // SuggestedBots is a hard ceiling: requested bots may only go DOWN.
+    [InlineData(5, 2, 2)]
     [InlineData(0, 3, 3)]
     [InlineData(0, 0, 1)]
     [InlineData(-1, 1, 1)]

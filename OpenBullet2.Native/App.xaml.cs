@@ -211,6 +211,7 @@ public partial class App : Application
             Log.Information("Reloading configs");
             await configService.ReloadConfigsAsync();
             Log.Information("Reloaded {ConfigCount} configs", configService.Configs.Count);
+            configService.SyncAutoSyncWithSettings();
 
             AutocompletionProvider.Init(Host.Services.GetRequiredService<OpenBulletSettingsService>());
             Suggestions.Init(

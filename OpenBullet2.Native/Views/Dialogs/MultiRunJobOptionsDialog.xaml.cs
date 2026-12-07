@@ -367,12 +367,23 @@ public class MultiRunJobOptionsViewModel : ViewModelBase
         get => Options.Bots;
         set
         {
-            Options.Bots = value;
+            // Ceiling = config's SuggestedBots: the field may only go DOWN from
+            // the value the config author set, never above it. The hard clamp
+            // also lives in MultiRunJob, this is just immediate UI feedback.
+            Options.Bots = Math.Clamp(value, 1, BotLimit);
             OnPropertyChanged();
+            OnPropertyChanged(nameof(Bots));
         }
     }
 
-    public int BotLimit => jobFactory.BotLimit;
+    /// <summary>
+    /// Bot ceiling shown in the dialog: the global limit, capped by the
+    /// selected config's SuggestedBots (the value pre-filled when the config
+    /// is picked). Falls back to the global limit before a config is chosen.
+    /// </summary>
+    public int BotLimit => SelectedConfig is null
+        ? jobFactory.BotLimit
+        : Math.Min(jobFactory.BotLimit, Math.Max(1, SelectedConfig.Settings.GeneralSettings.SuggestedBots));
 
     public int Skip
     {

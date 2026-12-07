@@ -161,6 +161,9 @@ public class MultiRunJobTests
         var settings = CreateSettingsService();
         var job = new MultiRunJob(settings, CreatePluginRepository())
         {
+            // Config below has SuggestedBots = 1 (default), which is now a hard
+            // ceiling: Bots is clamped to 1, but the snapshot array must still
+            // be sized by the job's bot ceiling so Start does not throw.
             Bots = 3,
             BotLimit = 5,
             Providers = new global::RuriLib.Models.Bots.Providers(settings),

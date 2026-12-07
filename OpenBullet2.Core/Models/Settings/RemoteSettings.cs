@@ -28,4 +28,20 @@ public class RemoteSettings
     /// upon reload.
     /// </summary>
     public List<RemoteConfigsEndpoint> ConfigsEndpoints { get; set; } = new();
+
+    /// <summary>
+    /// Legacy persisted value kept only so old settings files still deserialize.
+    /// Remote configs are no longer polled in the background (they load on
+    /// startup/rescan); running configs are revoked by the OB2RemoteGuard
+    /// plugin block instead. This value is ignored.
+    /// </summary>
+    [System.Obsolete("Background remote sync was removed; this value is ignored.")]
+    public bool AutoSyncRemoteConfigs { get; set; } = false;
+
+    /// <summary>
+    /// Legacy poll-interval setting, kept for backward compatibility with old
+    /// settings files. No background polling exists anymore; ignored.
+    /// </summary>
+    [System.Obsolete("Background remote sync was removed; this value is ignored.")]
+    public int AutoSyncIntervalSeconds { get; set; } = 60;
 }
