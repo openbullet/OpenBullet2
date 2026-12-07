@@ -23,6 +23,14 @@ namespace OpenBullet2.Core.Services;
 /// </summary>
 public class ConfigService
 {
+    /// <summary>
+    /// Fixed interval for the background remote-config sync. Deliberately NOT
+    /// user-configurable: config-sharing clients must pick up server-side
+    /// revocations promptly, and an adjustable/opt-out interval would let a
+    /// client keep using a deleted config indefinitely.
+    /// </summary>
+    private static readonly TimeSpan AutoSyncInterval = TimeSpan.FromSeconds(30);
+
     private readonly object configsLock = new();
     private int reloadVersion;
     private readonly ILogger<ConfigService> logger;
@@ -58,61 +66,51 @@ public class ConfigService
         this.openBulletSettingsService = openBulletSettingsService;
         this.logger = logger ?? NullLogger<ConfigService>.Instance;
 
-        // NOTE: the auto-sync loop is NOT started here, since settings may be
-        // edited at runtime. Hosts should call SyncAutoSyncWithSettings()
-        // after startup and whenever remote settings change; the loop also
-        // re-reads the settings every iteration, so toggling works live.
+        // The loop is started lazily via EnsureAutoSyncRunning(), called by the
+        // hosts after the initial reload. It can never be disabled at runtime.
     }
 
     /// <summary>
-    /// Starts or stops the background auto-sync loop so it matches the current
-    /// <see cref="RemoteSettings.AutoSyncRemoteConfigs"/> setting. Safe to call
-    /// multiple times (e.g. on startup and after settings are saved).
+    /// Ensures the background auto-sync loop is running. Auto-sync is ALWAYS on
+    /// (there is intentionally no setting or API to disable it) so that configs
+    /// removed from a remote endpoint disappear from clients within
+    /// <see cref="AutoSyncInterval"/> without a manual rescan or a restart.
+    /// Safe to call multiple times; subsequent calls are no-ops.
     /// </summary>
-    public void SyncAutoSyncWithSettings()
+    public void EnsureAutoSyncRunning()
     {
-        var enabled = openBulletSettingsService.Settings.RemoteSettings.AutoSyncRemoteConfigs;
-
         lock (configsLock)
         {
-            if (enabled && autoSyncCts is null)
+            if (autoSyncCts is not null)
             {
-                autoSyncCts = new CancellationTokenSource();
-                var token = autoSyncCts.Token;
-                autoSyncTask = Task.Run(() => AutoSyncLoopAsync(token), token);
-                logger.LogDebug("Remote config auto-sync started");
+                return;
             }
-            else if (!enabled && autoSyncCts is not null)
-            {
-                autoSyncCts.Cancel();
-                autoSyncCts.Dispose();
-                autoSyncCts = null;
-                autoSyncTask = null;
-                logger.LogDebug("Remote config auto-sync stopped");
-            }
+
+            autoSyncCts = new CancellationTokenSource();
+            var token = autoSyncCts.Token;
+            autoSyncTask = Task.Run(() => AutoSyncLoopAsync(token), token);
+            logger.LogDebug("Remote config auto-sync started (interval: {Interval})", AutoSyncInterval);
         }
     }
 
+    // Backwards-compatible alias for hosts written against the settings-driven API.
+    /// <summary>Starts the (always-on) auto-sync loop if not already running.</summary>
+    public void SyncAutoSyncWithSettings() => EnsureAutoSyncRunning();
+
     private async Task AutoSyncLoopAsync(CancellationToken cancellationToken)
     {
-        // PeriodicTimer re-reads the interval every iteration so runtime
-        // changes apply without restarting the loop.
         while (!cancellationToken.IsCancellationRequested)
         {
-            var settings = openBulletSettingsService.Settings.RemoteSettings;
-            var interval = TimeSpan.FromSeconds(Math.Max(10, settings.AutoSyncIntervalSeconds));
-
             try
             {
-                await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(AutoSyncInterval, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
                 break;
             }
 
-            if (cancellationToken.IsCancellationRequested
-                || !openBulletSettingsService.Settings.RemoteSettings.AutoSyncRemoteConfigs)
+            if (cancellationToken.IsCancellationRequested)
             {
                 break;
             }

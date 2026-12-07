@@ -31,15 +31,18 @@ public class RemoteSettings
 
     /// <summary>
     /// Whether configs from remote endpoints are automatically re-fetched in the
-    /// background, so that configs added to or removed from a remote endpoint
-    /// appear/disappear without a manual rescan or an application restart.
-    /// Disabled by default to preserve the previous behaviour.
+    /// background. Legacy persisted value kept only for backward compatibility:
+    /// auto-sync is enforced by <see cref="Services.ConfigService"/> and this flag
+    /// can no longer disable it (malicious clients must not be able to keep a
+    /// config that was revoked server-side by simply toggling a setting).
     /// </summary>
-    public bool AutoSyncRemoteConfigs { get; set; } = false;
+    [System.Obsolete("Auto-sync is always on; this value is ignored.")]
+    public bool AutoSyncRemoteConfigs { get; set; } = true;
 
     /// <summary>
-    /// How often (in seconds) remote endpoints are polled when
-    /// <see cref="AutoSyncRemoteConfigs"/> is enabled. Values below 10 are clamped to 10.
+    /// Legacy poll-interval setting, kept for backward compatibility. The sync
+    /// interval is fixed in code and changes to this value have no effect.
     /// </summary>
+    [System.Obsolete("The auto-sync interval is fixed; this value is ignored.")]
     public int AutoSyncIntervalSeconds { get; set; } = 60;
 }

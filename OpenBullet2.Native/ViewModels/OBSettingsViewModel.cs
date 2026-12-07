@@ -27,25 +27,6 @@ public class OBSettingsViewModel : ViewModelBase
         CreateCollections();
     }
 
-    public bool AutoSyncRemoteConfigs
-    {
-        get => Remote.AutoSyncRemoteConfigs;
-        set
-        {
-            Remote.AutoSyncRemoteConfigs = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public int AutoSyncIntervalSeconds
-    {
-        get => Remote.AutoSyncIntervalSeconds;
-        set
-        {
-            Remote.AutoSyncIntervalSeconds = value;
-            OnPropertyChanged();
-        }
-    }
 
     public ConfigSection ConfigSectionOnLoad
     {
