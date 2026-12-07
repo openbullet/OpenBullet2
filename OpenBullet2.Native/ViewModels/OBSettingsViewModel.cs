@@ -13,15 +13,38 @@ public class OBSettingsViewModel : ViewModelBase
 {
     private readonly OpenBulletSettingsService service;
     private readonly MainWindow mainWindow;
+    private readonly ConfigService? configService;
     private GeneralSettings General => service.Settings.GeneralSettings;
     private RemoteSettings Remote => service.Settings.RemoteSettings;
     private CustomizationSettings Customization => service.Settings.CustomizationSettings;
 
-    public OBSettingsViewModel(OpenBulletSettingsService service, MainWindow mainWindow)
+    public OBSettingsViewModel(OpenBulletSettingsService service, MainWindow mainWindow,
+        ConfigService? configService = null)
     {
         this.service = service;
         this.mainWindow = mainWindow;
+        this.configService = configService;
         CreateCollections();
+    }
+
+    public bool AutoSyncRemoteConfigs
+    {
+        get => Remote.AutoSyncRemoteConfigs;
+        set
+        {
+            Remote.AutoSyncRemoteConfigs = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public int AutoSyncIntervalSeconds
+    {
+        get => Remote.AutoSyncIntervalSeconds;
+        set
+        {
+            Remote.AutoSyncIntervalSeconds = value;
+            OnPropertyChanged();
+        }
     }
 
     public ConfigSection ConfigSectionOnLoad
@@ -429,12 +452,13 @@ public class OBSettingsViewModel : ViewModelBase
 
     public void SetBackgroundImage(string path) => BackgroundImagePath = path;
 
-    public Task Save()
+    public async Task Save()
     {
         General.ProxyCheckTargets = [.. ProxyCheckTargetsCollection];
         General.CustomSnippets = [.. CustomSnippetsCollection];
         Remote.ConfigsEndpoints = [.. RemoteConfigsEndpointsCollection];
-        return service.SaveAsync();
+        await service.SaveAsync();
+        configService?.SyncAutoSyncWithSettings();
     }
 
     public void Reset()

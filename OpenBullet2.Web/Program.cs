@@ -348,6 +348,7 @@ using (var serviceScope = app.Services.GetRequiredService<IServiceScopeFactory>(
 // Load the configs
 var configService = app.Services.GetRequiredService<ConfigService>();
 await configService.ReloadConfigsAsync();
+configService.SyncAutoSyncWithSettings();
 
 // Register the block snippets
 var autocompletionProvider = app.Services.GetRequiredService<LoliCodeAutocompletionService>();

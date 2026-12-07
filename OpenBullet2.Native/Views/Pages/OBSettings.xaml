@@ -167,6 +167,14 @@
                 </ItemsControl>
                 <Separator Opacity="0.5" Margin="5 20"></Separator>
                 <Label FontSize="24" FontWeight="Bold" Margin="0 0 0 10">Remote</Label>
+                <CheckBox Content="Automatically sync configs from remote endpoints (additions and removals apply without a manual rescan)"
+                          IsChecked="{Binding AutoSyncRemoteConfigs}"
+                          VerticalContentAlignment="Center"
+                          Margin="5 0 0 0"/>
+                <StackPanel Orientation="Horizontal" Margin="5 10 0 0">
+                    <Label VerticalAlignment="Center" Content="Sync interval (seconds, minimum 10)" />
+                    <TextBox Text="{Binding AutoSyncIntervalSeconds}" Width="80" Height="30" Margin="5 0" />
+                </StackPanel>
                 <Label Foreground="{DynamicResource ForegroundCustom}">Remote configs endpoints</Label>
                 <Button x:Name="addRemoteConfigsEndpointButton" Click="AddRemoteConfigsEndpoint" Margin="5 5 5 5" 
                         Style="{StaticResource StyledSuccessButton}"

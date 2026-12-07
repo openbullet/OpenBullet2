@@ -27,13 +27,14 @@ public class SettingsController : ApiController
     private readonly OpenBulletSettingsService _obSettingsService;
     private readonly RuriLibSettingsService _ruriLibSettingsService;
     private readonly ThemeService _themeService;
+    private readonly ConfigService _configService;
     private readonly ILogger<SettingsController> _logger;
 
     /// <summary></summary>
     public SettingsController(RuriLibSettingsService ruriLibSettingsService,
         OpenBulletSettingsService obSettingsService, IObjectMapper mapper,
         IAuthTokenService authService, IConfiguration configuration,
-        ThemeService themeService, ILogger<SettingsController> logger)
+        ThemeService themeService, ConfigService configService, ILogger<SettingsController> logger)
     {
         _ruriLibSettingsService = ruriLibSettingsService;
         _obSettingsService = obSettingsService;
@@ -41,6 +42,7 @@ public class SettingsController : ApiController
         _authService = authService;
         _configuration = configuration;
         _themeService = themeService;
+        _configService = configService;
         _logger = logger;
     }
 
@@ -165,6 +167,7 @@ public class SettingsController : ApiController
         WebMappingMethods.ApplyOpenBulletSettings(
             settings, _obSettingsService.Settings, _mapper);
         await _obSettingsService.SaveAsync();
+        _configService.SyncAutoSyncWithSettings();
 
         _logger.LogInformation("Updated OpenBullet settings");
 

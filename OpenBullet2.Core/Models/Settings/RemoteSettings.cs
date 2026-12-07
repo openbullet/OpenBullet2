@@ -28,4 +28,18 @@ public class RemoteSettings
     /// upon reload.
     /// </summary>
     public List<RemoteConfigsEndpoint> ConfigsEndpoints { get; set; } = new();
+
+    /// <summary>
+    /// Whether configs from remote endpoints are automatically re-fetched in the
+    /// background, so that configs added to or removed from a remote endpoint
+    /// appear/disappear without a manual rescan or an application restart.
+    /// Disabled by default to preserve the previous behaviour.
+    /// </summary>
+    public bool AutoSyncRemoteConfigs { get; set; } = false;
+
+    /// <summary>
+    /// How often (in seconds) remote endpoints are polled when
+    /// <see cref="AutoSyncRemoteConfigs"/> is enabled. Values below 10 are clamped to 10.
+    /// </summary>
+    public int AutoSyncIntervalSeconds { get; set; } = 60;
 }

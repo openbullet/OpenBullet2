@@ -26,6 +26,9 @@ public class ConfigService
     private readonly object configsLock = new();
     private int reloadVersion;
     private readonly ILogger<ConfigService> logger;
+    private readonly SemaphoreSlim remoteRefreshLock = new(1, 1);
+    private CancellationTokenSource? autoSyncCts;
+    private Task? autoSyncTask;
 
     /// <summary>
     /// The list of available configs.
@@ -54,6 +57,131 @@ public class ConfigService
         this.configRepo = configRepo;
         this.openBulletSettingsService = openBulletSettingsService;
         this.logger = logger ?? NullLogger<ConfigService>.Instance;
+
+        // NOTE: the auto-sync loop is NOT started here, since settings may be
+        // edited at runtime. Hosts should call SyncAutoSyncWithSettings()
+        // after startup and whenever remote settings change; the loop also
+        // re-reads the settings every iteration, so toggling works live.
+    }
+
+    /// <summary>
+    /// Starts or stops the background auto-sync loop so it matches the current
+    /// <see cref="RemoteSettings.AutoSyncRemoteConfigs"/> setting. Safe to call
+    /// multiple times (e.g. on startup and after settings are saved).
+    /// </summary>
+    public void SyncAutoSyncWithSettings()
+    {
+        var enabled = openBulletSettingsService.Settings.RemoteSettings.AutoSyncRemoteConfigs;
+
+        lock (configsLock)
+        {
+            if (enabled && autoSyncCts is null)
+            {
+                autoSyncCts = new CancellationTokenSource();
+                var token = autoSyncCts.Token;
+                autoSyncTask = Task.Run(() => AutoSyncLoopAsync(token), token);
+                logger.LogDebug("Remote config auto-sync started");
+            }
+            else if (!enabled && autoSyncCts is not null)
+            {
+                autoSyncCts.Cancel();
+                autoSyncCts.Dispose();
+                autoSyncCts = null;
+                autoSyncTask = null;
+                logger.LogDebug("Remote config auto-sync stopped");
+            }
+        }
+    }
+
+    private async Task AutoSyncLoopAsync(CancellationToken cancellationToken)
+    {
+        // PeriodicTimer re-reads the interval every iteration so runtime
+        // changes apply without restarting the loop.
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            var settings = openBulletSettingsService.Settings.RemoteSettings;
+            var interval = TimeSpan.FromSeconds(Math.Max(10, settings.AutoSyncIntervalSeconds));
+
+            try
+            {
+                await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
+            if (cancellationToken.IsCancellationRequested
+                || !openBulletSettingsService.Settings.RemoteSettings.AutoSyncRemoteConfigs)
+            {
+                break;
+            }
+
+            try
+            {
+                await RefreshRemotesAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                // Never let a failed poll kill the loop (endpoint down, etc.).
+                // Individual endpoint failures are already logged by the fetcher.
+                logger.LogWarning(ex, "Remote config auto-sync iteration failed");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Re-fetches configs from all remote endpoints and atomically replaces the
+    /// remote portion of <see cref="Configs"/> (local configs and the currently
+    /// selected config are preserved, unless the selected config was remote and
+    /// no longer exists remotely, in which case the selection is cleared).
+    /// Used by the auto-sync loop; also safe to call manually at any time.
+    /// </summary>
+    public async Task RefreshRemotesAsync(CancellationToken cancellationToken = default)
+    {
+        // Serialize refreshes so a manual rescan and an auto-sync tick cannot race.
+        if (!await remoteRefreshLock.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+        {
+            logger.LogDebug("Remote config refresh skipped: another refresh is in progress");
+            return;
+        }
+
+        try
+        {
+            var remoteConfigs = await FetchRemoteConfigsAsync(cancellationToken).ConfigureAwait(false);
+
+            bool selectionCleared;
+            lock (configsLock)
+            {
+                var localConfigs = Configs.Where(c => !c.IsRemote).ToList();
+                Configs = [.. localConfigs, .. remoteConfigs];
+
+                selectionCleared = selectedConfig is not null
+                    && selectedConfig.IsRemote
+                    && !remoteConfigs.Any(c => c.Id == selectedConfig.Id);
+
+                if (selectionCleared)
+                {
+                    selectedConfig = null!;
+                }
+            }
+
+            if (selectionCleared)
+            {
+                OnConfigSelected?.Invoke(this, null!);
+            }
+
+            logger.LogDebug("Refreshed {RemoteConfigCount} remote config(s)", remoteConfigs.Count);
+            OnRemotesLoaded?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            remoteRefreshLock.Release();
+        }
     }
 
     /// <summary>
@@ -96,6 +224,20 @@ public class ConfigService
     }
 
     private async Task LoadFromRemotesAsync(int currentReloadVersion, CancellationToken cancellationToken)
+    {
+        var remoteConfigs = await FetchRemoteConfigsAsync(cancellationToken).ConfigureAwait(false);
+
+        if (!TryPublishRemoteConfigs(remoteConfigs, currentReloadVersion))
+        {
+            return;
+        }
+
+        logger.LogDebug("Loaded {RemoteConfigCount} remote config(s) for reload version {ReloadVersion}",
+            remoteConfigs.Count, currentReloadVersion);
+        OnRemotesLoaded?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task<List<Config>> FetchRemoteConfigsAsync(CancellationToken cancellationToken)
     {
         List<Config> remoteConfigs = [];
 
@@ -165,15 +307,7 @@ public class ConfigService
             .Select(endpoint => func.Invoke(endpoint));
 
         await Task.WhenAll(tasks).ConfigureAwait(false);
-
-        if (!TryPublishRemoteConfigs(remoteConfigs, currentReloadVersion))
-        {
-            return;
-        }
-
-        logger.LogDebug("Loaded {RemoteConfigCount} remote config(s) for reload version {ReloadVersion}",
-            remoteConfigs.Count, currentReloadVersion);
-        OnRemotesLoaded?.Invoke(this, EventArgs.Empty);
+        return remoteConfigs;
     }
 
     private bool TryPublishLocalConfigs(List<Config> localConfigs, int currentReloadVersion)
