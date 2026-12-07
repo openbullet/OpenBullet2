@@ -58,6 +58,36 @@ public class McpIntegrationTests(ITestOutputHelper testOutputHelper)
         Assert.Contains(tools, tool => tool.Name == "update_config_settings");
         Assert.Contains(tools, tool => tool.Name == "get_config_metadata");
         Assert.Contains(tools, tool => tool.Name == "update_config_metadata");
+        Assert.Contains(tools, tool => tool.Name == "update_settings");
+        Assert.Contains(tools, tool => tool.Name == "update_rurilib_settings");
+        Assert.Contains(tools, tool => tool.Name == "list_jobs");
+        Assert.Contains(tools, tool => tool.Name == "get_job");
+        Assert.Contains(tools, tool => tool.Name == "get_job_bot_details");
+        Assert.Contains(tools, tool => tool.Name == "create_multi_run_job");
+        Assert.Contains(tools, tool => tool.Name == "create_proxy_check_job");
+        Assert.Contains(tools, tool => tool.Name == "start_job");
+        Assert.Contains(tools, tool => tool.Name == "stop_job");
+        Assert.Contains(tools, tool => tool.Name == "pause_job");
+        Assert.Contains(tools, tool => tool.Name == "resume_job");
+        Assert.Contains(tools, tool => tool.Name == "abort_job");
+        Assert.Contains(tools, tool => tool.Name == "skip_wait_job");
+        Assert.Contains(tools, tool => tool.Name == "change_job_bots");
+        Assert.Contains(tools, tool => tool.Name == "delete_job");
+        Assert.Contains(tools, tool => tool.Name == "list_proxy_groups");
+        Assert.Contains(tools, tool => tool.Name == "create_proxy_group");
+        Assert.Contains(tools, tool => tool.Name == "delete_proxy_group");
+        Assert.Contains(tools, tool => tool.Name == "list_proxies");
+        Assert.Contains(tools, tool => tool.Name == "add_proxies");
+        Assert.Contains(tools, tool => tool.Name == "delete_proxies");
+        Assert.Contains(tools, tool => tool.Name == "list_wordlists");
+        Assert.Contains(tools, tool => tool.Name == "get_wordlist_preview");
+        Assert.Contains(tools, tool => tool.Name == "create_wordlist");
+        Assert.Contains(tools, tool => tool.Name == "delete_wordlist");
+        Assert.Contains(tools, tool => tool.Name == "list_hits");
+        Assert.Contains(tools, tool => tool.Name == "delete_hit");
+        Assert.Contains(tools, tool => tool.Name == "purge_hits");
+        Assert.Contains(tools, tool => tool.Name == "list_plugins");
+        Assert.Contains(tools, tool => tool.Name == "delete_plugin");
     }
 
     [Fact]
@@ -1155,5 +1185,114 @@ public class McpIntegrationTests(ITestOutputHelper testOutputHelper)
         var response = await httpClient.GetAsync("/mcp", TestCancellationToken);
 
         Assert.Equal(System.Net.HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task McpEndpoint_WhenDisabledInSettings_IsRejected()
+    {
+        var settingsService = GetRequiredService<OpenBulletSettingsService>();
+        settingsService.Settings.McpSettings.Enabled = false;
+
+        try
+        {
+            using var httpClient = Factory.CreateClient();
+            var response = await httpClient.GetAsync("/mcp", TestCancellationToken);
+
+            Assert.Equal(System.Net.HttpStatusCode.Forbidden, response.StatusCode);
+        }
+        finally
+        {
+            settingsService.Settings.McpSettings.Enabled = true;
+        }
+    }
+
+    [Fact]
+    public async Task McpEndpoint_ControlsAppEndToEnd()
+    {
+        using var httpClient = Factory.CreateClient();
+        var transport = new HttpClientTransport(
+            new HttpClientTransportOptions
+            {
+                Endpoint = new Uri(httpClient.BaseAddress!, "/mcp"),
+                TransportMode = HttpTransportMode.StreamableHttp
+            },
+            httpClient);
+
+        await using var client = await McpClient.CreateAsync(transport, cancellationToken: TestCancellationToken);
+
+        // 1. Create a proxy group and add proxies
+        var createGroupResult = await client.CallToolAsync(
+            "create_proxy_group",
+            new Dictionary<string, object?> { ["name"] = "mcp-test-group" },
+            cancellationToken: TestCancellationToken);
+        Assert.False(createGroupResult.IsError ?? false);
+        var groupJson = JsonDocument.Parse(Assert.IsType<TextContentBlock>(Assert.Single(createGroupResult.Content)).Text);
+        var groupId = groupJson.RootElement.GetProperty("id").GetInt32();
+
+        var addProxiesResult = await client.CallToolAsync(
+            "add_proxies",
+            new Dictionary<string, object?>
+            {
+                ["proxyGroupId"] = groupId,
+                ["proxies"] = new[] { "127.0.0.1:8080", "127.0.0.1:8081" }
+            },
+            cancellationToken: TestCancellationToken);
+        Assert.False(addProxiesResult.IsError ?? false);
+
+        var listProxiesResult = await client.CallToolAsync(
+            "list_proxies",
+            new Dictionary<string, object?> { ["proxyGroupId"] = groupId },
+            cancellationToken: TestCancellationToken);
+        Assert.False(listProxiesResult.IsError ?? false);
+        var proxiesJson = JsonDocument.Parse(Assert.IsType<TextContentBlock>(Assert.Single(listProxiesResult.Content)).Text);
+        Assert.Equal(2, proxiesJson.RootElement.GetProperty("totalCount").GetInt32());
+
+        // 2. Create a ProxyCheck job, list it, change bots, and delete it
+        var createJobResult = await client.CallToolAsync(
+            "create_proxy_check_job",
+            new Dictionary<string, object?>
+            {
+                ["name"] = "mcp-test-job",
+                ["bots"] = 5,
+                ["groupId"] = groupId,
+                ["checkOnlyUntested"] = true,
+                ["timeoutMilliseconds"] = 5000,
+                ["targetUrl"] = "https://example.com",
+                ["successKey"] = "Example"
+            },
+            cancellationToken: TestCancellationToken);
+        Assert.False(createJobResult.IsError ?? false);
+        var jobJson = JsonDocument.Parse(Assert.IsType<TextContentBlock>(Assert.Single(createJobResult.Content)).Text);
+        var jobId = jobJson.RootElement.GetProperty("id").GetInt32();
+
+        var changeBotsResult = await client.CallToolAsync(
+            "change_job_bots",
+            new Dictionary<string, object?> { ["jobId"] = jobId, ["bots"] = 10 },
+            cancellationToken: TestCancellationToken);
+        Assert.False(changeBotsResult.IsError ?? false);
+        var updatedJobJson = JsonDocument.Parse(Assert.IsType<TextContentBlock>(Assert.Single(changeBotsResult.Content)).Text);
+        Assert.Equal(10, updatedJobJson.RootElement.GetProperty("bots").GetInt32());
+
+        var deleteJobResult = await client.CallToolAsync(
+            "delete_job",
+            new Dictionary<string, object?> { ["jobId"] = jobId },
+            cancellationToken: TestCancellationToken);
+        Assert.False(deleteJobResult.IsError ?? false);
+
+        // 3. Clean up proxy group and verify read tools
+        var deleteGroupResult = await client.CallToolAsync(
+            "delete_proxy_group",
+            new Dictionary<string, object?> { ["proxyGroupId"] = groupId },
+            cancellationToken: TestCancellationToken);
+        Assert.False(deleteGroupResult.IsError ?? false);
+
+        var hitsResult = await client.CallToolAsync("list_hits", cancellationToken: TestCancellationToken);
+        Assert.False(hitsResult.IsError ?? false);
+
+        var wordlistsResult = await client.CallToolAsync("list_wordlists", cancellationToken: TestCancellationToken);
+        Assert.False(wordlistsResult.IsError ?? false);
+
+        var pluginsResult = await client.CallToolAsync("list_plugins", cancellationToken: TestCancellationToken);
+        Assert.False(pluginsResult.IsError ?? false);
     }
 }
