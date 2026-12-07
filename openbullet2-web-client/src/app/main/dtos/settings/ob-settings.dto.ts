@@ -24,6 +24,16 @@ export interface OBSettingsDto {
   remoteSettings: RemoteOBSettings;
   securitySettings: SecurityOBSettings;
   customizationSettings: CustomizationOBSettings;
+  mcpSettings: McpOBSettings;
+}
+
+export interface McpOBSettings {
+  enabled: boolean;
+  localhostOnly: boolean;
+  allowLocalhostWithoutAuth: boolean;
+  allowJobControl: boolean;
+  allowDataModification: boolean;
+  allowSettingsWrite: boolean;
 }
 
 export interface GeneralOBSettings {
