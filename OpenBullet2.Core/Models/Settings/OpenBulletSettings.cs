@@ -24,4 +24,9 @@ public class OpenBulletSettings
     /// Settings related to the appearance of the UI.
     /// </summary>
     public CustomizationSettings CustomizationSettings { get; set; } = new();
+
+    /// <summary>
+    /// Settings related to the built-in MCP server.
+    /// </summary>
+    public McpSettings McpSettings { get; set; } = new();
 }
