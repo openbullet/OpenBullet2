@@ -23,20 +23,10 @@ namespace OpenBullet2.Core.Services;
 /// </summary>
 public class ConfigService
 {
-    /// <summary>
-    /// Fixed interval for the background remote-config sync. Deliberately NOT
-    /// user-configurable: config-sharing clients must pick up server-side
-    /// revocations promptly, and an adjustable/opt-out interval would let a
-    /// client keep using a deleted config indefinitely.
-    /// </summary>
-    private static readonly TimeSpan AutoSyncInterval = TimeSpan.FromSeconds(30);
-
     private readonly object configsLock = new();
     private int reloadVersion;
     private readonly ILogger<ConfigService> logger;
     private readonly SemaphoreSlim remoteRefreshLock = new(1, 1);
-    private CancellationTokenSource? autoSyncCts;
-    private Task? autoSyncTask;
 
     /// <summary>
     /// The list of available configs.
@@ -66,70 +56,23 @@ public class ConfigService
         this.openBulletSettingsService = openBulletSettingsService;
         this.logger = logger ?? NullLogger<ConfigService>.Instance;
 
-        // The loop is started lazily via EnsureAutoSyncRunning(), called by the
-        // hosts after the initial reload. It can never be disabled at runtime.
+        // NOTE: there is deliberately NO background sync loop. Remote configs
+        // are fetched only on startup and on manual rescan (ReloadConfigsAsync),
+        // which keeps server quota/bandwidth usage minimal. Configs that are
+        // already running are revoked by the OB2RemoteGuard plugin block,
+        // which re-validates the config against its endpoint every 30s while
+        // a job executes and BANs every line once the config is gone.
     }
 
     /// <summary>
-    /// Ensures the background auto-sync loop is running. Auto-sync is ALWAYS on
-    /// (there is intentionally no setting or API to disable it) so that configs
-    /// removed from a remote endpoint disappear from clients within
-    /// <see cref="AutoSyncInterval"/> without a manual rescan or a restart.
-    /// Safe to call multiple times; subsequent calls are no-ops.
+    /// Kept for source compatibility with hosts written against the previous
+    /// settings-driven auto-sync API. Intentionally a no-op: remote configs are
+    /// no longer polled in the background, so there is nothing to start or stop.
+    /// Revocation of running configs is handled by the OB2RemoteGuard plugin.
     /// </summary>
-    public void EnsureAutoSyncRunning()
+    public void SyncAutoSyncWithSettings()
     {
-        lock (configsLock)
-        {
-            if (autoSyncCts is not null)
-            {
-                return;
-            }
-
-            autoSyncCts = new CancellationTokenSource();
-            var token = autoSyncCts.Token;
-            autoSyncTask = Task.Run(() => AutoSyncLoopAsync(token), token);
-            logger.LogDebug("Remote config auto-sync started (interval: {Interval})", AutoSyncInterval);
-        }
-    }
-
-    // Backwards-compatible alias for hosts written against the settings-driven API.
-    /// <summary>Starts the (always-on) auto-sync loop if not already running.</summary>
-    public void SyncAutoSyncWithSettings() => EnsureAutoSyncRunning();
-
-    private async Task AutoSyncLoopAsync(CancellationToken cancellationToken)
-    {
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            try
-            {
-                await Task.Delay(AutoSyncInterval, cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
-
-            if (cancellationToken.IsCancellationRequested)
-            {
-                break;
-            }
-
-            try
-            {
-                await RefreshRemotesAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
-            catch (Exception ex)
-            {
-                // Never let a failed poll kill the loop (endpoint down, etc.).
-                // Individual endpoint failures are already logged by the fetcher.
-                logger.LogWarning(ex, "Remote config auto-sync iteration failed");
-            }
-        }
+        // No-op by design (see constructor note).
     }
 
     /// <summary>
@@ -137,11 +80,11 @@ public class ConfigService
     /// remote portion of <see cref="Configs"/> (local configs and the currently
     /// selected config are preserved, unless the selected config was remote and
     /// no longer exists remotely, in which case the selection is cleared).
-    /// Used by the auto-sync loop; also safe to call manually at any time.
+    /// Safe to call manually at any time (e.g. from a rescan action).
     /// </summary>
     public async Task RefreshRemotesAsync(CancellationToken cancellationToken = default)
     {
-        // Serialize refreshes so a manual rescan and an auto-sync tick cannot race.
+        // Serialize refreshes so concurrent manual refreshes cannot race.
         if (!await remoteRefreshLock.WaitAsync(0, cancellationToken).ConfigureAwait(false))
         {
             logger.LogDebug("Remote config refresh skipped: another refresh is in progress");

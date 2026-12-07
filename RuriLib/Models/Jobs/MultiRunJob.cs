@@ -44,10 +44,36 @@ namespace RuriLib.Models.Jobs;
 public class MultiRunJob : Job
 {
     // Options
-    /// <summary>Gets or sets the number of worker bots.</summary>
-    public int Bots { get; set; } = 1;
-    /// <summary>Gets the maximum allowed number of worker bots.</summary>
+    private int bots = 1;
+
+    /// <summary>
+    /// Gets or sets the number of worker bots. The value is always clamped to
+    /// <see cref="EffectiveBotLimit"/>: a config's SuggestedBots acts as a hard
+    /// ceiling, so clients may only lower the bot count, never raise it above
+    /// what the config author configured.
+    /// </summary>
+    public int Bots
+    {
+        get => bots;
+        set => bots = Math.Clamp(value, 1, EffectiveBotLimit);
+    }
+
+    /// <summary>Gets the maximum allowed number of worker bots (global limit).</summary>
     public int BotLimit { get; init; } = 200;
+
+    /// <summary>
+    /// The bot ceiling actually enforced for this job: the global
+    /// <see cref="BotLimit"/>, further capped by the config's SuggestedBots
+    /// when a config is attached (SuggestedBots &lt;= 0 means "no config cap").
+    /// </summary>
+    public int EffectiveBotLimit
+    {
+        get
+        {
+            var suggested = Config?.Settings.GeneralSettings.SuggestedBots ?? 0;
+            return suggested > 0 ? Math.Min(BotLimit, suggested) : BotLimit;
+        }
+    }
     /// <summary>Gets or sets the number of lines to skip before processing.</summary>
     public int Skip { get; set; }
     /// <summary>Gets or sets the config to execute.</summary>
@@ -841,9 +867,14 @@ public class MultiRunJob : Job
 
             linkedCts.Token.ThrowIfCancellationRequested();
 
+            // Re-clamp now that Config is attached: object-initializer order may
+            // have set Bots before Config, in which case the setter could not
+            // see the config's SuggestedBots ceiling yet.
+            Bots = Bots;
+
             parallelizer = ParallelizerFactory<MultiRunInput, CheckResult>
                 .Create(settings.RuriLibSettings.GeneralSettings.ParallelizerType, workItems,
-                    workFunction, Bots, dataPool.Size, Skip, BotLimit);
+                    workFunction, Bots, dataPool.Size, Skip, EffectiveBotLimit);
 
             parallelizer.CPMLimit = config.Settings.GeneralSettings.MaximumCPM;
             parallelizer.NewResult += DataProcessed;
@@ -1061,6 +1092,11 @@ public class MultiRunJob : Job
     /// <returns>A task that completes when the change has been applied.</returns>
     public async Task ChangeBots(int amount)
     {
+        // Hard ceiling: never exceed the config's SuggestedBots (see Bots).
+        // Raising above the ceiling is silently clamped instead of throwing,
+        // so stale UI values or edited job options cannot break the run.
+        amount = Math.Clamp(amount, 1, EffectiveBotLimit);
+
         if (parallelizer is not null)
         {
             await parallelizer.ChangeDegreeOfParallelism(amount).ConfigureAwait(false);

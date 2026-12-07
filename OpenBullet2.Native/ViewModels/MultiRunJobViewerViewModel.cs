@@ -475,8 +475,9 @@ public class MultiRunJobViewerViewModel : ViewModelBase, IDisposable
     {
         // TODO: Also edit the job options! So the number of bots is persisted
 
+        // ChangeBots clamps to the config's SuggestedBots ceiling; do NOT
+        // re-assign Bots = newValue here, that would undo the clamp in the UI.
         await MultiRunJob.ChangeBots(newValue);
-        MultiRunJob.Bots = newValue;
         Job.UpdateBots();
     }
     #endregion

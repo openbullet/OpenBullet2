@@ -85,7 +85,12 @@ internal static class ConsoleRunPlanner
         };
 
     public static int ResolveBots(int requestedBots, int suggestedBots)
-        => requestedBots > 0
-            ? requestedBots
-            : Math.Max(1, suggestedBots);
+    {
+        // SuggestedBots is a hard ceiling (config author's setting): an
+        // explicit --bots value may only lower the count, never exceed it.
+        var ceiling = Math.Max(1, suggestedBots);
+        return requestedBots > 0
+            ? Math.Min(requestedBots, ceiling)
+            : ceiling;
+    }
 }

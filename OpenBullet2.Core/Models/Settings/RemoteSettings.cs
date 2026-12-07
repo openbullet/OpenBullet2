@@ -30,19 +30,18 @@ public class RemoteSettings
     public List<RemoteConfigsEndpoint> ConfigsEndpoints { get; set; } = new();
 
     /// <summary>
-    /// Whether configs from remote endpoints are automatically re-fetched in the
-    /// background. Legacy persisted value kept only for backward compatibility:
-    /// auto-sync is enforced by <see cref="Services.ConfigService"/> and this flag
-    /// can no longer disable it (malicious clients must not be able to keep a
-    /// config that was revoked server-side by simply toggling a setting).
+    /// Legacy persisted value kept only so old settings files still deserialize.
+    /// Remote configs are no longer polled in the background (they load on
+    /// startup/rescan); running configs are revoked by the OB2RemoteGuard
+    /// plugin block instead. This value is ignored.
     /// </summary>
-    [System.Obsolete("Auto-sync is always on; this value is ignored.")]
-    public bool AutoSyncRemoteConfigs { get; set; } = true;
+    [System.Obsolete("Background remote sync was removed; this value is ignored.")]
+    public bool AutoSyncRemoteConfigs { get; set; } = false;
 
     /// <summary>
-    /// Legacy poll-interval setting, kept for backward compatibility. The sync
-    /// interval is fixed in code and changes to this value have no effect.
+    /// Legacy poll-interval setting, kept for backward compatibility with old
+    /// settings files. No background polling exists anymore; ignored.
     /// </summary>
-    [System.Obsolete("The auto-sync interval is fixed; this value is ignored.")]
+    [System.Obsolete("Background remote sync was removed; this value is ignored.")]
     public int AutoSyncIntervalSeconds { get; set; } = 60;
 }
