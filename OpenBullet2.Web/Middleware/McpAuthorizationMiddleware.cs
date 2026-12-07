@@ -1,3 +1,4 @@
+using System.Net;
 using OpenBullet2.Core.Services;
 using OpenBullet2.Web.Exceptions;
 using OpenBullet2.Web.Extensions;
@@ -24,7 +25,30 @@ internal class McpAuthorizationMiddleware
             return;
         }
 
+        var mcpSettings = _obSettingsService.Settings.McpSettings;
+
+        if (!mcpSettings.Enabled)
+        {
+            throw new ForbiddenException(
+                ErrorCode.McpDisabled, "The MCP server is disabled in settings");
+        }
+
+        var remoteIp = context.Connection.RemoteIpAddress;
+        var isLocal = remoteIp is null || IPAddress.IsLoopback(remoteIp);
+
+        if (mcpSettings.LocalhostOnly && !isLocal)
+        {
+            throw new ForbiddenException(
+                ErrorCode.McpLocalhostOnly, "The MCP server is restricted to localhost connections");
+        }
+
         if (!_obSettingsService.Settings.SecuritySettings.RequireAdminLogin)
+        {
+            await _next(context);
+            return;
+        }
+
+        if (mcpSettings.AllowLocalhostWithoutAuth && isLocal)
         {
             await _next(context);
             return;

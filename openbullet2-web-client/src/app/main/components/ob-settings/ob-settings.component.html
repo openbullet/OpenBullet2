@@ -458,6 +458,93 @@
                 label="Word Wrap in code editor" />
         </div>
     </div>
+    <div class="row mt-4">
+        <div class="col-12">
+            <h3>MCP (Model Context Protocol)</h3>
+            <p class="color-inactive">
+                Allow local AI agents to inspect and control OpenBullet 2 via the built-in MCP server
+            </p>
+        </div>
+    </div>
+    <div class="row my-3">
+        <div class="col-12">
+            <p-checkbox
+                (onChange)="touched = true" ngDefaultControl
+                [(ngModel)]="settings.mcpSettings.enabled"
+                [binary]="true" inputId="mcpEnabled"
+                label="Enable MCP server (/mcp)" />
+        </div>
+    </div>
+    <div class="row my-3">
+        <div class="col-12">
+            <p-checkbox
+                (onChange)="touched = true" ngDefaultControl
+                [(ngModel)]="settings.mcpSettings.localhostOnly"
+                [binary]="true" inputId="mcpLocalhostOnly"
+                label="Restrict MCP access to localhost connections only" />
+        </div>
+    </div>
+    <div class="row my-3" *ngIf="settings.securitySettings.requireAdminLogin">
+        <div class="col-12">
+            <p-checkbox
+                (onChange)="touched = true" ngDefaultControl
+                [(ngModel)]="settings.mcpSettings.allowLocalhostWithoutAuth"
+                [binary]="true" inputId="mcpAllowLocalhostWithoutAuth"
+                label="Allow localhost MCP clients to connect without admin authentication" />
+        </div>
+    </div>
+    <div class="row my-3">
+        <div class="col-12">
+            <p-checkbox
+                (onChange)="touched = true" ngDefaultControl
+                [(ngModel)]="settings.mcpSettings.allowJobControl"
+                [binary]="true" inputId="mcpAllowJobControl"
+                label="Allow MCP agents to create, start, pause, stop, and delete jobs" />
+        </div>
+    </div>
+    <div class="row my-3">
+        <div class="col-12">
+            <p-checkbox
+                (onChange)="touched = true" ngDefaultControl
+                [(ngModel)]="settings.mcpSettings.allowDataModification"
+                [binary]="true" inputId="mcpAllowDataModification"
+                label="Allow MCP agents to create, edit, and delete configs, proxies, wordlists, hits, and plugins" />
+        </div>
+    </div>
+    <div class="row my-3">
+        <div class="col-12">
+            <p-checkbox
+                (onChange)="touched = true" ngDefaultControl
+                [(ngModel)]="settings.mcpSettings.allowSettingsWrite"
+                [binary]="true" inputId="mcpAllowSettingsWrite"
+                label="Allow MCP agents to modify OpenBullet 2 and RuriLib settings" />
+        </div>
+    </div>
+    <div class="row my-3" *ngIf="settings.mcpSettings.enabled">
+        <div class="col-12 col-lg-8">
+            <div class="mb-2">
+                <span class="mr-2">MCP Endpoint URL:</span>
+                <code>{{ getMcpEndpointUrl() }}</code>
+                <button class="button button-small button-transparent ml-2"
+                    pTooltip="Copy endpoint URL" tooltipPosition="right"
+                    (click)="copyToClipboard(getMcpEndpointUrl(), 'MCP endpoint URL')">
+                    <fa-icon [icon]="faCopy" [fixedWidth]="true"></fa-icon>
+                </button>
+            </div>
+            <div>
+                <div class="d-flex align-items-center mb-1">
+                    <span class="mr-2">Client Configuration (Streamable HTTP):</span>
+                    <button class="button button-small button-transparent"
+                        pTooltip="Copy MCP client config" tooltipPosition="right"
+                        (click)="copyToClipboard(getMcpClientConfig(), 'MCP client config')">
+                        <fa-icon [icon]="faCopy" [fixedWidth]="true"></fa-icon>
+                        Copy JSON
+                    </button>
+                </div>
+                <pre class="p-2" style="background: rgba(0, 0, 0, 0.25); border-radius: 4px; overflow-x: auto;"><code>{{ getMcpClientConfig() }}</code></pre>
+            </div>
+        </div>
+    </div>
 </div>
 
 <p-dialog 

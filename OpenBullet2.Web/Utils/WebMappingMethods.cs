@@ -544,5 +544,6 @@ internal static class WebMappingMethods
         mapper.Map(source.RemoteSettings, destination.RemoteSettings);
         mapper.Map(source.SecuritySettings, destination.SecuritySettings);
         mapper.Map(source.CustomizationSettings, destination.CustomizationSettings);
+        mapper.Map(source.McpSettings, destination.McpSettings);
     }
 }

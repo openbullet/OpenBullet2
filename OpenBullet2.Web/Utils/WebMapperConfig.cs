@@ -92,6 +92,7 @@ internal static class WebMapperConfig
         AddTwoWay<SecuritySettings, OBSecuritySettingsDto>(config);
         AddTwoWay<GeneralSettings, OBGeneralSettingsDto>(config);
         AddTwoWay<CustomizationSettings, OBCustomizationSettingsDto>(config);
+        AddTwoWay<McpSettings, OBMcpSettingsDto>(config);
         AddTwoWay<ProxyCheckTarget, ProxyCheckTargetDto>(config);
         AddTwoWay<ConfigSettings, ConfigSettingsDto>(config);
         AddTwoWay<RuriLib.Models.Configs.Settings.GeneralSettings, ConfigGeneralSettingsDto>(config);
