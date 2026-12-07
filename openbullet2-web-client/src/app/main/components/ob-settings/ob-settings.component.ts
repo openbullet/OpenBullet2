@@ -1,5 +1,5 @@
 import { Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
-import { faLink, faPen, faPlus, faUpRightFromSquare, faVolumeUp, faWrench, faX } from '@fortawesome/free-solid-svg-icons';
+import { faCopy, faLink, faPen, faPlus, faUpRightFromSquare, faVolumeUp, faWrench, faX } from '@fortawesome/free-solid-svg-icons';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { Observable } from 'rxjs';
 import { DeactivatableComponent } from 'src/app/shared/guards/can-deactivate-form.guard';
@@ -55,6 +55,7 @@ export class OBSettingsComponent implements OnInit, DeactivatableComponent {
   faUpRightFromSquare = faUpRightFromSquare;
   faWrench = faWrench;
   faVolumeUp = faVolumeUp;
+  faCopy = faCopy;
 
   // Modals
   createProxyCheckTargetModalVisible = false;
@@ -345,5 +346,45 @@ export class OBSettingsComponent implements OnInit, DeactivatableComponent {
 
   playHitSound() {
     this.hitSoundPlayer.nativeElement.play();
+  }
+
+  getMcpEndpointUrl(): string {
+    return `${window.location.origin}/mcp`;
+  }
+
+  getMcpClientConfig(): string {
+    const serverConfig: { url: string; headers?: { Authorization: string } } = {
+      url: this.getMcpEndpointUrl(),
+    };
+
+    if (
+      this.settings?.securitySettings.requireAdminLogin &&
+      !this.settings.mcpSettings.allowLocalhostWithoutAuth
+    ) {
+      const apiKey = this.settings.securitySettings.adminApiKey || '<YOUR_ADMIN_API_KEY>';
+      serverConfig.headers = {
+        Authorization: `Bearer ${apiKey}`,
+      };
+    }
+
+    return JSON.stringify(
+      {
+        mcpServers: {
+          openbullet2: serverConfig,
+        },
+      },
+      null,
+      2,
+    );
+  }
+
+  copyToClipboard(text: string, label: string) {
+    navigator.clipboard?.writeText(text).then(() => {
+      this.messageService.add({
+        severity: 'success',
+        summary: 'Copied',
+        detail: `${label} copied to clipboard`,
+      });
+    });
   }
 }
