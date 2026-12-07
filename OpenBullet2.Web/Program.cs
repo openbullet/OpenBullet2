@@ -142,7 +142,12 @@ builder.Services.AddMcpServer()
     .WithTools<ConfigMakingDocsMcpTools>()
     .WithTools<ConfigDebugMcpTools>()
     .WithTools<BlockReferenceMcpTools>()
-    .WithTools<SettingsMcpTools>();
+    .WithTools<SettingsMcpTools>()
+    .WithTools<JobMcpTools>()
+    .WithTools<ProxyMcpTools>()
+    .WithTools<WordlistMcpTools>()
+    .WithTools<HitMcpTools>()
+    .WithTools<PluginMcpTools>();
 
 // Scoped
 builder.Services.AddScoped<IProxyRepository, DbProxyRepository>();
