@@ -79,6 +79,11 @@ internal class RLHttpClientRequestHandler : HttpRequestHandler
 
     public override async Task HttpRequestRaw(BotData data, RawHttpRequestOptions options)
     {
+        // A null byte array makes ByteArrayContent throw ArgumentNullException
+        // (Parameter 'content'), e.g. when the RAW body setting holds no value.
+        // Treat a missing body as an empty one.
+        options.Content ??= Array.Empty<byte>();
+
         var clientOptions = GetClientOptions(data, options);
         using var client = HttpFactory.GetRLHttpClient(data.UseProxy ? data.Proxy : null, clientOptions);
 

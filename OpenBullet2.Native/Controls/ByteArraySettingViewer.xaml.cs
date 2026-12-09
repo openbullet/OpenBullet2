@@ -106,6 +106,19 @@ public class ByteArraySettingViewerViewModel : ViewModelBase
         }
     }
 
+    private bool isInvalid;
+    // True when the currently typed value cannot be parsed. Bound in the UI so
+    // the user is told the input is invalid instead of failing silently.
+    public bool IsInvalid
+    {
+        get => isInvalid;
+        set
+        {
+            isInvalid = value;
+            OnPropertyChanged();
+        }
+    }
+
     private string b64Value;
     public string B64Value
     {
@@ -114,21 +127,27 @@ public class ByteArraySettingViewerViewModel : ViewModelBase
         {
             b64Value = value;
 
-            if (!string.IsNullOrWhiteSpace(value))
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                FixedSetting.Value = Array.Empty<byte>();
+                hexValue = string.Empty;
+                IsInvalid = false;
+            }
+            else
             {
                 try
                 {
                     FixedSetting.Value = Base64Converter.ToByteArray(value);
                     hexValue = HexConverter.ToHexString(FixedSetting.Value);
+                    IsInvalid = false;
                 }
                 catch
                 {
-
+                    // Invalid Base64: keep the last valid byte array instead of
+                    // corrupting it (a null value later crashes the request with
+                    // ArgumentNullException) and flag the input as invalid.
+                    IsInvalid = true;
                 }
-            }
-            else
-            {
-                FixedSetting.Value = null;
             }
 
             OnPropertyChanged();
@@ -144,21 +163,27 @@ public class ByteArraySettingViewerViewModel : ViewModelBase
         {
             hexValue = value;
 
-            if (!string.IsNullOrWhiteSpace(value))
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                FixedSetting.Value = Array.Empty<byte>();
+                b64Value = string.Empty;
+                IsInvalid = false;
+            }
+            else
             {
                 try
                 {
                     FixedSetting.Value = HexConverter.ToByteArray(value, false);
                     b64Value = Base64Converter.ToBase64String(FixedSetting.Value);
+                    IsInvalid = false;
                 }
                 catch
                 {
-
+                    // Invalid hex: keep the last valid byte array instead of
+                    // corrupting it (a null value later crashes the request with
+                    // ArgumentNullException) and flag the input as invalid.
+                    IsInvalid = true;
                 }
-            }
-            else
-            {
-                FixedSetting.Value = null;
             }
 
             OnPropertyChanged();
@@ -170,8 +195,12 @@ public class ByteArraySettingViewerViewModel : ViewModelBase
     {
         Setting = setting;
 
-        b64Value = FixedSetting.Value is null ? string.Empty : Base64Converter.ToBase64String(FixedSetting.Value);
-        hexValue = FixedSetting.Value is null ? string.Empty : HexConverter.ToHexString(FixedSetting.Value);
+        // A ByteArray setting must never hold a null value, otherwise the request
+        // handlers throw ArgumentNullException when building the content.
+        FixedSetting.Value ??= Array.Empty<byte>();
+
+        b64Value = Base64Converter.ToBase64String(FixedSetting.Value);
+        hexValue = HexConverter.ToHexString(FixedSetting.Value);
     }
 
     private ByteArraySetting FixedSetting => (ByteArraySetting)Setting.FixedSetting!;

@@ -4,10 +4,14 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:OpenBullet2.Native.Controls"
+             xmlns:converters="clr-namespace:OpenBullet2.Native.Converters"
              xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
              xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
-             mc:Ignorable="d" 
+             mc:Ignorable="d"
              d:DesignHeight="30" d:DesignWidth="800">
+    <UserControl.Resources>
+        <converters:BoolToErrorBrushConverter x:Key="BoolToErrorBrush" />
+    </UserControl.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="auto" />
@@ -36,16 +40,24 @@
                     Text="{Binding VariableName, UpdateSourceTrigger=PropertyChanged}" />
             </TabItem>
             <TabItem>
-                <TextBox
-                    Background="#111"
-                    Height="30"
-                    Text="{Binding B64Value, UpdateSourceTrigger=PropertyChanged}" />
+                <Border BorderThickness="1"
+                        BorderBrush="{Binding IsInvalid, Converter={StaticResource BoolToErrorBrush}}"
+                        ToolTip="The value is not a valid Base64 string.">
+                    <TextBox
+                        Background="#111"
+                        Height="30"
+                        Text="{Binding B64Value, UpdateSourceTrigger=PropertyChanged}" />
+                </Border>
             </TabItem>
             <TabItem>
-                <TextBox
-                    Background="#111"
-                    Height="30"
-                    Text="{Binding HexValue, UpdateSourceTrigger=PropertyChanged}" />
+                <Border BorderThickness="1"
+                        BorderBrush="{Binding IsInvalid, Converter={StaticResource BoolToErrorBrush}}"
+                        ToolTip="The value is not a valid hex string.">
+                    <TextBox
+                        Background="#111"
+                        Height="30"
+                        Text="{Binding HexValue, UpdateSourceTrigger=PropertyChanged}" />
+                </Border>
             </TabItem>
         </TabControl>
 

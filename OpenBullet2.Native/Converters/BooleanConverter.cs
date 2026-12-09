@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Media;
 
 namespace OpenBullet2.Native.Converters;
 
@@ -47,6 +48,17 @@ public sealed class BoolToTextWrappingConverter : BooleanConverter<TextWrapping>
 {
     public BoolToTextWrappingConverter() :
         base(TextWrapping.Wrap, TextWrapping.NoWrap)
+    {
+
+    }
+}
+
+// Red border brush when true (invalid input), transparent otherwise, so the
+// border thickness can stay constant and the layout does not shift.
+public sealed class BoolToErrorBrushConverter : BooleanConverter<Brush>
+{
+    public BoolToErrorBrushConverter() :
+        base(new SolidColorBrush(Color.FromRgb(0xFF, 0x63, 0x47)), Brushes.Transparent)
     {
 
     }
