@@ -47,6 +47,10 @@ public static class Conditions
                 return leftTerm == rightTerm;
             case StrComparison.NotEqualTo:
                 return leftTerm != rightTerm;
+            case StrComparison.IsEmpty:
+                return string.IsNullOrEmpty(leftTerm);
+            case StrComparison.IsNotEmpty:
+                return !string.IsNullOrEmpty(leftTerm);
         }
 
         ArgumentNullException.ThrowIfNull(leftTerm, nameof(leftTerm));
