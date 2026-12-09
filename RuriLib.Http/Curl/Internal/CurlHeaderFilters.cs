@@ -5,6 +5,12 @@ namespace RuriLib.Http.Curl.Internal;
 
 internal static class CurlHeaderFilters
 {
+    // Headers whose values are part of the browser fingerprint seeded by
+    // curl_easy_impersonate. When browser headers are enabled we skip the
+    // user-supplied copies so the fingerprint stays intact.
+    // Note: "Origin" and "Referer" are deliberately NOT listed here. They are
+    // request-context headers that curl_easy_impersonate does not seed, so
+    // skipping them simply dropped user-supplied values (see issue #1237).
     private static readonly HashSet<string> BrowserManagedHeaders = new(StringComparer.OrdinalIgnoreCase)
     {
         "Accept",
@@ -12,9 +18,7 @@ internal static class CurlHeaderFilters
         "Accept-Language",
         "Connection",
         "Host",
-        "Origin",
         "Priority",
-        "Referer",
         "Sec-Ch-Ua",
         "Sec-Ch-Ua-Arch",
         "Sec-Ch-Ua-Bitness",
