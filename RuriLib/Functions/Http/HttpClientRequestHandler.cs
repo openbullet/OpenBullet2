@@ -108,6 +108,11 @@ internal class HttpClientRequestHandler : HttpRequestHandler
 
     public override async Task HttpRequestRaw(BotData data, RawHttpRequestOptions options)
     {
+        // A null byte array makes ByteArrayContent throw ArgumentNullException
+        // (Parameter 'content'), e.g. when the RAW body setting holds no value.
+        // Treat a missing body as an empty one.
+        options.Content ??= Array.Empty<byte>();
+
         foreach (var cookie in options.CustomCookies)
         {
             data.COOKIES[cookie.Key] = cookie.Value;
