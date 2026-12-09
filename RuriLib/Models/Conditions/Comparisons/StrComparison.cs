@@ -43,5 +43,15 @@ public enum StrComparison
     /// <summary>
     /// The string must not match the regular expression.
     /// </summary>
-    DoesNotMatchRegex
+    DoesNotMatchRegex,
+
+    /// <summary>
+    /// The string must be null or empty.
+    /// </summary>
+    IsEmpty,
+
+    /// <summary>
+    /// The string must be neither null nor empty.
+    /// </summary>
+    IsNotEmpty
 }

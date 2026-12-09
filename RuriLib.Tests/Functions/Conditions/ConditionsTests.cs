@@ -23,6 +23,12 @@ public class ConditionsTests
         Assert.True(ConditionMethods.Check(null, StrComparison.DoesNotExist, null));
         Assert.True(ConditionMethods.Check(null, StrComparison.EqualTo, null));
         Assert.True(ConditionMethods.Check(null, StrComparison.NotEqualTo, "value"));
+        Assert.True(ConditionMethods.Check(null, StrComparison.IsEmpty, null));
+        Assert.True(ConditionMethods.Check("", StrComparison.IsEmpty, null));
+        Assert.False(ConditionMethods.Check("value", StrComparison.IsEmpty, null));
+        Assert.True(ConditionMethods.Check("value", StrComparison.IsNotEmpty, null));
+        Assert.False(ConditionMethods.Check("", StrComparison.IsNotEmpty, null));
+        Assert.False(ConditionMethods.Check(null, StrComparison.IsNotEmpty, null));
     }
 
     [Fact]

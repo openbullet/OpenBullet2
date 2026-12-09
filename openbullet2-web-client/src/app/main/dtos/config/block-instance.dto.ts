@@ -89,6 +89,8 @@ export enum StrComparison {
   DoesNotExist = 'doesNotExist',
   MatchesRegex = 'matchesRegex',
   DoesNotMatchRegex = 'doesNotMatchRegex',
+  IsEmpty = 'isEmpty',
+  IsNotEmpty = 'isNotEmpty',
 }
 
 export enum RequestParamsType {

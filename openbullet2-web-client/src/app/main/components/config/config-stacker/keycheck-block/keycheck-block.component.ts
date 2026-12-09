@@ -45,6 +45,8 @@ export class KeycheckBlockComponent implements OnInit {
     StrComparison.DoesNotMatchRegex,
     StrComparison.Exists,
     StrComparison.DoesNotExist,
+    StrComparison.IsEmpty,
+    StrComparison.IsNotEmpty,
   ];
   numComparisons: NumComparison[] = [
     NumComparison.EqualTo,
